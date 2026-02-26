@@ -1,53 +1,36 @@
+// index.js
 const express = require('express');
 const app = express();
 
-app.use(express.json());
+const swaggerUi = require('swagger-ui-express');
+const swaggerSpec = require('./swagger');
 
-// "Base de données" temporaire (tableau en mémoire)
-let products = [
-    { id: 1, name: "Laptop", price: 1200 },
-    { id: 2, name: "Mouse", price: 25 }
-];
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
-// 🔎 GET - récupérer tous les produits
-app.get('/products', (req, res) => {
-    res.json(products);
-});
+// Connexion DB (juste pour vérifier que ça marche)
+const pool = require('./db');
 
-// ➕ POST - ajouter un produit
-app.post('/products', (req, res) => {
-    const product = {
-        id: products.length + 1,
-        name: req.body.name,
-        price: req.body.price
-    };
+const userRoutes = require('./routes/userRoutes');
+const productRoutes = require('./routes/productRoutes');
 
-    products.push(product);
-    res.status(201).json(product);
-});
+app.use(express.json()); // Lire JSON dans le body
 
-// ✏️ PUT - modifier un produit
-app.put('/products/:id', (req, res) => {
-    const id = parseInt(req.params.id);
-    const product = products.find(p => p.id === id);
+// 📦 Routes API
+app.use('/users', userRoutes);
+app.use('/products', productRoutes);
 
-    if (!product) {
-        return res.status(404).send("Produit non trouvé");
+// Route test
+app.get('/', async (req, res) => {
+    try {
+        // Test connexion MySQL
+        const [rows] = await pool.query('SELECT 1');
+        res.send("✅ API + MySQL fonctionnent !");
+    } catch (err) {
+        res.status(500).send("❌ Erreur connexion DB");
     }
-
-    product.name = req.body.name;
-    product.price = req.body.price;
-
-    res.json(product);
 });
 
-// ❌ DELETE - supprimer un produit
-app.delete('/products/:id', (req, res) => {
-    products = products.filter(p => p.id != req.params.id);
-    res.send("Produit supprimé");
-});
-
-// Lancer le serveur
+// Lancer serveur
 app.listen(3000, () => {
-    console.log("Serveur lancé sur http://localhost:3000");
+    console.log("🚀 Serveur lancé sur http://localhost:3000");
 });
